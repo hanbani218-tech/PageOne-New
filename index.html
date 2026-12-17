@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PageOne</title><link rel="stylesheet" href="style.css"><script src="products.js" defer></script><script src="app.js" defer></script></head>
+<body data-page="home">
+<a class="skip" href="#main">본문 바로가기</a>
+<header id="site-header"></header>
+<main id="main">
+<section class="hero" aria-label="기록의 순간">
+  <div class="carousel">
+    <button class="carousel-arrow" id="prev" aria-label="이전 사진"><img src="assets/carousel-prev.svg" alt=""></button>
+    <div class="hero-viewport" id="hero-viewport"><div class="hero-strip" id="hero-strip"></div></div>
+    <button class="carousel-arrow" id="next" aria-label="다음 사진"><img src="assets/carousel-next.svg" alt=""></button>
+  </div>
+  <div class="carousel-controls"><div id="dots" class="dots"></div><button id="pause" class="pause" aria-label="자동 재생 일시정지">Ⅱ</button></div>
+</section>
+<section class="container hero-copy">
+  <div><h1>오늘도 딱 한 장,<br>당신의 속도로 충분합니다</h1><p>Write at your own pace, one page at a time.</p></div>
+  <a class="primary pill" href="shop.html">내 속도 찾으러 가기 <img src="assets/cta-play.svg" alt=""></a>
+</section>
+<div class="section-rule" aria-hidden="true"><img src="assets/section-divider.svg" alt=""></div>
+<section class="container featured" aria-label="추천 상품">
+  <div class="featured-tabs" role="tablist" aria-label="추천 상품 유형"><button id="new" role="tab" aria-selected="true" aria-controls="featured-grid">NEW</button><button id="best" role="tab" aria-selected="false" aria-controls="featured-grid">BEST</button></div>
+  <div id="featured-grid" class="product-grid home-grid" role="tabpanel" aria-labelledby="new"></div>
+  <div class="more"><a href="shop.html">전체 보기</a></div>
+</section>
+<div class="section-rule" aria-hidden="true"><img src="assets/section-divider.svg" alt=""></div>
+<section class="container video-section">
+  <h2>동영상</h2>
+  <button class="video-placeholder" type="button" id="open-storyboard" aria-label="브랜드 이미지 슬라이드 재생"><img src="assets/video-play.svg" alt=""></button>
+  <h3>간단한 설명</h3><div class="video-copy"><p>간단한 설명에 대한 설명간단한 설명에 대한 설명간단한 설명에 대한 설명간단한 설명에 대한 설명</p><p>간단한 설명에 대한 설명간단한 설명에 대한 설명간단한 설명에 대한 설명</p><p>간단한 설명에 대한 설명간단한 설명에 대한 설명</p></div>
+</section>
+<div class="section-rule" aria-hidden="true"><img src="assets/section-divider.svg" alt=""></div>
+<section class="container review-section" aria-labelledby="review-title">
+  <div class="review-heading"><h2 id="review-title">Best Review</h2><p class="sample-note">디자인에 사용된 예시 리뷰</p></div>
+  <div class="reviews" id="review-grid"></div>
+  <div class="more review-more"><a href="reviews.html">더보기</a></div>
+</section>
+<div class="signature">© PageOne</div>
+</main>
+<footer id="site-footer"></footer>
+</body></html>
