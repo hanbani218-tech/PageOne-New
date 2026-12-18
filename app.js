@@ -17,7 +17,7 @@ function header(){
   const h=$('#site-header'); h.className='site-header';
   const navs=['shop','story','collection','archive','journal'];
   const navLinks=navs.map(n=>'<a class="'+(page===n||(n==='shop'&&page==='product')?'active':'')+'" href="'+n+'.html">'+n.toUpperCase()+'</a>').join('');
-  h.innerHTML='<div class="announcement">무료 각인 서비스 &amp; 2027 신년 다이어리 컬렉션</div><div class="header-main"><button class="menu-toggle" aria-label="메뉴" aria-expanded="false" aria-controls="main-nav">☰</button><a class="brand" href="index.html">PageOne</a><nav id="main-nav" class="main-nav" aria-label="주 메뉴">'+navLinks+'<a class="mobile-account" href="account.html" hidden>ACCOUNT</a></nav><div class="utilities"><button class="utility search" aria-label="Search" id="open-search"><img alt="" src="assets/search.svg"><span class="utility-label">Search</span></button><a class="utility cart" href="cart.html" id="cart-link" aria-label="Cart 0개"><img alt="" src="assets/cart.svg"><span class="utility-label">Cart</span><span id="cart-count" aria-live="polite">(0)</span></a><a class="utility account" aria-label="Account" href="account.html"><img alt="" src="assets/account.svg"><span class="utility-label">Account</span></a></div></div><div class="header-divider" aria-hidden="true"><img src="assets/header-divider.svg" alt=""></div>';
+  h.innerHTML='<div class="announcement">무료 각인 서비스 &amp; 2027 신년 다이어리 컬렉션</div><div class="header-main"><button class="menu-toggle" aria-label="메뉴" aria-expanded="false" aria-controls="main-nav">☰</button><a class="brand" href="index.html">PageOne</a><nav id="main-nav" class="main-nav" aria-label="주 메뉴">'+navLinks+'<a class="mobile-account" href="account.html" hidden>'+(loggedIn()?'MY PAGE':'ACCOUNT')+'</a></nav><div class="utilities"><button class="utility search" aria-label="Search" id="open-search"><img alt="" src="assets/search.svg"><span class="utility-label">Search</span></button><a class="utility cart" href="cart.html" id="cart-link" aria-label="Cart 0개"><img alt="" src="assets/cart.svg"><span class="utility-label">Cart</span><span id="cart-count" aria-live="polite">(0)</span></a><a class="utility account" aria-label="Account" href="account.html"><img alt="" src="assets/account.svg"><span class="utility-label">'+(loggedIn()?safe(displayName())+'님':'Account')+'</span></a></div></div><div class="header-divider" aria-hidden="true"><img src="assets/header-divider.svg" alt=""></div>';
   const menu=$('.menu-toggle'),nav=$('#main-nav');
   menu.onclick=()=>{let open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',open);$('.mobile-account').hidden=!open;};
   setupSearch();
@@ -36,15 +36,28 @@ function carousel(){
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let position=0, timer=null, paused=motion.matches, hovering=false, focusWithin=false, touching=false;
   const routes=['diary','memo','tools'];
+  const mobile=matchMedia('(max-width: 767px)'), tablet=matchMedia('(max-width: 1199px)');
+  let groups=[],buttons=[],previousSize=0;
+  function build(){
+  const size=mobile.matches?2:tablet.matches?3:5, count=Math.floor(HERO_PHOTOS.length/size);
+  if(size===previousSize)return false;
+  const first=position*previousSize; previousSize=size;
+  strip.style.setProperty('--columns',size);
   // Keep all fifteen images in a single continuous track, split into five-photo pages.
   // Figma: Smart Animate / Ease In And Out / 350ms / After Delay 4s.
-  strip.innerHTML=routes.map((route,group)=>'<div class="hero-group" data-group="'+group+'">'+
-    HERO_PHOTOS.slice(group*5,group*5+5).map((img,i)=>{
-      const index=group*5+i+1, category=group===2&&i>=3?'sticker':route;
-      return '<a class="hero-slot hero-slot--'+String(index).padStart(2,'0')+'" href="'+shopURL(category)+'"><img src="'+img+'" alt="'+CATEGORIES[category]+' 사용 이미지 '+index+'"></a>';
+  strip.innerHTML=Array.from({length:count},(_,group)=>'<div class="hero-group" data-group="'+group+'">'+
+    HERO_PHOTOS.slice(group*size,group*size+size).map((img,i)=>{
+      const index=group*size+i+1, category=index>=14?'sticker':routes[Math.floor((index-1)/5)];
+      return '<a class="hero-slot hero-slot--'+String(index).padStart(2,'0')+'" href="'+shopURL(category)+'"><img src="'+img+'" alt="'+CATEGORIES[category]+' '+index+'"></a>';
     }).join('')+'</div>').join('');
-  dots.innerHTML=routes.map((_,i)=>'<button class="dot" aria-label="사진 그룹 '+(i+1)+'" data-index="'+i+'"><span></span></button>').join('');
-  const groups=[...strip.querySelectorAll('.hero-group')], buttons=[...dots.querySelectorAll('.dot')];
+  dots.innerHTML=Array.from({length:count},(_,i)=>'<button class="dot" aria-label="사진 그룹 '+(i+1)+'" data-index="'+i+'"><span></span></button>').join('');
+  groups=[...strip.querySelectorAll('.hero-group')];buttons=[...dots.querySelectorAll('.dot')];
+  position=Math.min(count-1,Math.floor(first/size));
+  return true;
+  }
+  build();
+  const regroup=()=>{if(!build())return;strip.classList.add('regrouping');update();void strip.offsetWidth;strip.classList.remove('regrouping');start();};
+  [mobile,tablet].forEach(m=>{if(m.addEventListener)m.addEventListener('change',regroup);else m.addListener(regroup);});
   function update(){
     strip.style.setProperty('--position',position);
     strip.dataset.position=String(position);
@@ -57,7 +70,7 @@ function carousel(){
   }
   function stop(){if(timer!==null)clearTimeout(timer);timer=null;}
   function start(){stop();if(!paused&&!hovering&&!focusWithin&&!touching&&!document.hidden)timer=setTimeout(()=>go(position+1),4000);}
-  function go(index){position=(index+routes.length)%routes.length;update();start();}
+  function go(index){position=(index+groups.length)%groups.length;update();start();}
   function updatePause(){pause.textContent=paused?'▶':'Ⅱ';pause.setAttribute('aria-label',paused?'자동 재생 시작':'자동 재생 일시정지');}
   $('#prev').onclick=()=>go(position-1);$('#next').onclick=()=>go(position+1);
   dots.onclick=e=>{const b=e.target.closest('[data-index]');if(b)go(+b.dataset.index);};
@@ -83,7 +96,6 @@ function home(){
   $('.featured-tabs').addEventListener('keydown',e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();let t=e.key==='Home'?'new':e.key==='End'?'best':e.target.id==='new'?'best':'new';show(t);$('#'+t).focus();}});
   show('new');
   $('#review-grid').innerHTML=reviewCards();
-  setupStoryboard();
 
 }
 const REVIEWS=[
@@ -223,7 +235,7 @@ function cartRowsMarkup(items){
 }
 function summaryMarkup(items,checkoutMode=false){
   const t=totals(items);
-  return '<h2>'+ (checkoutMode?'결제 정보':'주문 요약')+'</h2><dl><div><dt>총 상품 수량</dt><dd>'+t.count+'개</dd></div><div><dt>상품 금액</dt><dd>'+fmt(t.amount)+'</dd></div></dl><dl class="summary-total"><div><dt>'+ (checkoutMode?'총 결제 예정 금액':'총 주문 금액')+'</dt><dd>'+fmt(t.amount)+'</dd></div></dl>'+(checkoutMode?'<button class="primary" id="pay-demo" form="checkout-form" type="submit" '+(t.count?'':'disabled')+'>결제하기</button><p class="checkout-note">체험용 결제입니다. 실제 청구나 배송은 이루어지지 않습니다.</p>':(t.count?'<a class="primary" href="checkout.html">구매하기</a>':'<button class="primary" disabled>구매하기</button>')+'<a class="outline-button" href="shop.html">계속 쇼핑하기</a>');
+  return '<h2>'+ (checkoutMode?'결제 정보':'주문 요약')+'</h2><dl><div><dt>총 상품 수량</dt><dd>'+t.count+'개</dd></div><div><dt>상품 금액</dt><dd>'+fmt(t.amount)+'</dd></div></dl><dl class="summary-total"><div><dt>'+ (checkoutMode?'총 결제 예정 금액':'총 주문 금액')+'</dt><dd>'+fmt(t.amount)+'</dd></div></dl>'+(checkoutMode?'<button class="primary" id="pay-demo" form="checkout-form" type="submit" '+(t.count?'':'disabled')+'>결제하기</button><p class="checkout-note">실제 청구나 배송은 이루어지지 않습니다.</p>':(t.count?'<a class="primary" href="checkout.html">구매하기</a>':'<button class="primary" disabled>구매하기</button>')+'<a class="outline-button" href="shop.html">계속 쇼핑하기</a>');
 }
 function commerceHeading(title,sub){return '<div class="commerce-heading"><h1 tabindex="-1" id="commerce-title">'+title+'</h1><p>'+sub+'</p></div>';}
 function renderCart(){
@@ -270,7 +282,7 @@ function renderCheckout(){
 }
 function refreshStoredState(){updateCartHeader();if(page==='cart')renderCart();if(page==='checkout'&&!$('#checkout-form')&&new URLSearchParams(location.search).get('source')!=='direct')renderCheckout();}
 // Figma editorial frames and remaining interactive flows (local demo).
-const editorialPhotos={writing:'assets/hero-02.webp',detail:'assets/story-detail.webp',diary:'assets/hero-05.webp',planning:'assets/hero-08.webp',decoration:'assets/hero-14.webp',photo:'assets/hero-04.webp',habit:'assets/hero-07.webp',reading:'assets/hero-11.webp',tasks:'assets/hero-09.webp',books:'assets/hero-13.webp'};
+const editorialPhotos={writing:'assets/hero-02.webp',binding:'assets/story-binding.webp',journal:'assets/journal-new.webp',detail:'assets/story-detail.webp',diary:'assets/hero-05.webp',planning:'assets/hero-08.webp',decoration:'assets/hero-14.webp',photo:'assets/hero-04.webp',habit:'assets/hero-07.webp',reading:'assets/hero-11.webp',tasks:'assets/hero-09.webp',books:'assets/hero-13.webp'};
 const lines=t=>safe(t).replaceAll('\n','<br>');
 const photo=(key,label)=>'<img class="editorial-photo" src="'+editorialPhotos[key]+'" alt="'+safe(label)+'">';
 const cta=(label,url)=>'<a class="primary" href="'+url+'">'+label+'</a>';
@@ -280,12 +292,12 @@ function editorial(name){
   const end=(h,t,label,url)=>'<section class="editorial-end">'+(h?'<h2>'+h+'</h2>':'')+'<p>'+t+'</p>'+cta(label,url)+'</section>';
   let html='';
   if(name==='story'){
-    html=panel('writing','오늘도 딱 한 장,\n당신의 속도로 충분합니다','기록은 완벽하게 채우는 일이 아니라\n지금의 나를 조금씩 발견하는 일입니다.\n\nPageOne은 기록이 처음인 사람도\n자신의 속도로 한 권을 끝낼 수 있도록\n작고 단순한 시작을 제안합니다.','',true,'story-first')+panel('detail','기록에 집중할 수 있도록','불필요한 요소를 덜어낸 표지와 내지.\n어떤 방식으로 기록해도 자연스럽게 어우러지는 색.\n\n하루를 정리하고, 마음을 돌아보고,\n오래 남기고 싶은 순간을 담는 도구를 제안합니다.',cta('기록 예시 둘러보기','archive.html'),false,'story-second')+end('온전히 나를 위한 첫 페이지','정해진 방식은 없습니다. 한 장씩, 내 속도로 시작해 보세요.','내 기록 도구 찾기','shop.html');
+    html=panel('binding','오늘도 딱 한 장,\n당신의 속도로 충분합니다','기록은 완벽하게 채우는 일이 아니라\n지금의 나를 조금씩 발견하는 일입니다.\n\nPageOne은 기록이 처음인 사람도\n자신의 속도로 한 권을 끝낼 수 있도록\n작고 단순한 시작을 제안합니다.','',true,'story-first')+panel('detail','기록에 집중할 수 있도록','불필요한 요소를 덜어낸 표지와 내지.\n어떤 방식으로 기록해도 자연스럽게 어우러지는 색.\n\n하루를 정리하고, 마음을 돌아보고,\n오래 남기고 싶은 순간을 담는 도구를 제안합니다.',cta('기록 예시 둘러보기','archive.html'),false,'story-second')+end('온전히 나를 위한 첫 페이지','정해진 방식은 없습니다. 한 장씩, 내 속도로 시작해 보세요.','내 기록 도구 찾기','shop.html');
   }else if(name==='collection'){
     html=[['diary','첫 기록을 위한 도구','다이어리 하나로 시작하는 기록','간결한 표지와 쓰기 편한 내지.\n첫 장을 부담 없이 펼치고 싶은 날을 위한 구성.','기본형 다이어리, 스트링 다이어리, 북마크'],['planning','매일을 기록하는 습관','하루의 흐름을 가볍게 정리하기','투두와 루틴을 한눈에 확인하고\n작은 계획을 한 페이지씩 쌓아 보세요.','루틴 트래커, 투두 메모패드, 그리드 메모패드'],['decoration','기록의 작은 포인트','소중한 순간을 표시하는 방법','사진 한 장, 날짜 하나, 짧은 메모.\n오늘을 기억하는 나만의 표시를 더해 보세요.','데이트 닷, 마스킹 테이프, 고양이 스티커']].map(([k,h,sub,d,related],i)=>'<section class="editorial-panel collection-panel '+(i===1?'reverse':'')+'">'+photo(k,h)+'<div class="editorial-text"><h2>'+h+'</h2><p class="collection-subtitle">'+sub+'</p><p>'+lines(d)+'</p><p class="editorial-related">함께 쓰기 좋은 도구 · '+related+'</p>'+cta('관련 상품 보러 가기','shop.html')+'</div></section>').join('');
   }else{
     const data=name==='archive'?[['writing','글로 기록하기','한 줄로 남기는 하루','오늘의 기억을 짧은 문장으로 남기는 예시.'],['photo','사진으로 기록하기','사진 한 장으로 기억하기','사진을 붙이고 한 줄을 더해 하루를 기록해요.'],['habit','습관 기록','이번 주의 흐름','작은 루틴을 확인하는 일주일 기록.'],['planning','일상 기록','할 일 가볍게 정리하기','부담 없이 시작하는 오늘의 체크리스트.'],['reading','독서 기록','읽은 문장을 표시하는 법','북마크와 함께 마음에 남은 문장 모으기.'],['decoration','꾸미기','사진과 테이프로 남긴 순간','기록 한쪽에 작은 장면을 더하는 방법.']]:[['photo','기록 가이드','사진으로 시작하는 기록','글이 막힐 때 오늘의 사진을 먼저 붙여 보세요.'],['tasks','생활 속 기록','계획을 세우는 작은 습관','오늘 할 일을 적고, 가장 작은 것부터 시작해요.'],['books','기록 에세이','읽었던 순간을 남기는 법','마음에 남은 문장을 모으는 나만의 독서 기록.']];
-    if(name==='journal')html='<section class="editorial-panel journal-feature">'+photo('writing','기록이 처음이라면')+'<div class="editorial-text"><p class="editorial-kicker">기록 가이드</p><h2>기록이 처음이라면,<br>오늘의 한 문장부터</h2><p>무엇부터 적어야 할지 막막할 때,<br>한 권을 끝내는 목표보다 지금의 순간에<br>집중해 보세요. 작은 기록을 쌓는 방법을 소개합니다.</p></div></section>';
+    if(name==='journal')html='<section class="editorial-panel journal-feature">'+photo('journal','기록이 처음이라면')+'<div class="editorial-text"><p class="editorial-kicker">기록 가이드</p><h2>기록이 처음이라면,<br>오늘의 한 문장부터</h2><p>무엇부터 적어야 할지 막막할 때,<br>한 권을 끝내는 목표보다 지금의 순간에<br>집중해 보세요. 작은 기록을 쌓는 방법을 소개합니다.</p></div></section>';
     html+='<div class="editorial-grid">'+data.map(([k,c,h,d])=>'<article>'+photo(k,h)+'<p class="editorial-kicker">'+c+'</p><h2>'+h+'</h2><p>'+d+'</p></article>').join('')+'</div>';
     if(name==='archive')html+=end('','마음에 드는 기록 방식부터 가볍게 시작해 보세요.','기록 도구 둘러보기','shop.html');
   }
@@ -299,98 +311,137 @@ function matchingProducts(q){
   return PRODUCTS.filter(p=>{const hay=normalizeText([p.name,CATEGORIES[p.category],p.description,p.longDescription].join(' '));return hay.includes(joined)||words.every(w=>hay.includes(w));});
 }
 function setupSearch(){
-  document.body.insertAdjacentHTML('beforeend','<dialog id="search-dialog" class="search-dialog" aria-labelledby="search-title"><div class="dialog-heading"><h2 id="search-title">SEARCH</h2><form method="dialog"><button class="dialog-close" aria-label="검색 닫기">×</button></form></div><form class="search-form" action="search.html"><input name="q" id="search-query" required maxlength="100" placeholder="검색어를 입력해 주세요." aria-label="검색어"><button aria-label="검색 실행"><img src="assets/search.svg" alt=""></button></form><h3>인기 검색어</h3><div class="popular-grid">'+POPULAR.map(q=>'<a href="search.html?q='+encodeURIComponent(q)+'">'+q+'</a>').join('')+'</div></dialog>');
+  document.body.insertAdjacentHTML('beforeend','<dialog id="search-dialog" class="search-dialog" aria-labelledby="search-title"><div class="dialog-heading"><h2 id="search-title">SEARCH</h2><form method="dialog"><button class="dialog-close" aria-label="검색 닫기">×</button></form></div><form class="search-form" action="search.html"><input name="q" id="search-query" maxlength="100" placeholder="검색어를 입력해 주세요." aria-label="검색어"><button aria-label="검색 실행"><img src="assets/search.svg" alt=""></button></form><h3>인기 검색어</h3><div class="popular-grid">'+POPULAR.map(q=>'<a href="search.html?q='+encodeURIComponent(q)+'">'+q+'</a>').join('')+'</div></dialog>');
   const d=$('#search-dialog');$('#open-search').onclick=()=>{d.showModal();$('#search-query').focus();};
   d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}});
 }
 function searchResults(){
   const q=(new URLSearchParams(location.search).get('q')||'').slice(0,100).trim(),matches=matchingProducts(q);
-  $('#main').innerHTML=commerceHeading('SEARCH','상품 검색')+'<form class="search-form results-search" action="search.html"><input name="q" required maxlength="100" value="'+safe(q)+'" placeholder="검색어를 입력해 주세요." aria-label="검색어"><button aria-label="검색 실행"><img src="assets/search.svg" alt=""></button></form><p class="search-count">'+(q?'“'+safe(q)+'” 검색 결과 '+matches.length+'개':'검색어를 입력해 주세요.')+'</p>'+(matches.length?'<div class="product-grid">'+matches.map(p=>card(p,false,p.category)).join('')+'</div>':'<div class="commerce-empty"><h2>검색 결과가 없습니다.</h2><p>다른 검색어로 검색하거나 전체 상품을 확인해 보세요.</p>'+cta('전체 상품 보기','shop.html')+'</div>');
+  $('#main').innerHTML=commerceHeading('SEARCH','상품 검색')+'<form class="search-form results-search" action="search.html"><input name="q" maxlength="100" value="'+safe(q)+'" placeholder="검색어를 입력해 주세요." aria-label="검색어"><button aria-label="검색 실행"><img src="assets/search.svg" alt=""></button></form><p class="search-count">'+(q?'“'+safe(q)+'” 검색 결과 '+matches.length+'개':'검색어를 입력해 주세요.')+'</p>'+(matches.length?'<div class="product-grid">'+matches.map(p=>card(p,false,p.category)).join('')+'</div>':'<div class="commerce-empty"><h2>검색 결과가 없습니다.</h2><p>다른 검색어로 검색하거나 전체 상품을 확인해 보세요.</p>'+cta('전체 상품 보기','shop.html')+'</div>');
 }
 function reviewsPage(){
   const options=[...new Set(REVIEWS.map(r=>r[0]))];
   $('#main').innerHTML=commerceHeading('REVIEW','사용자 리뷰')+'<div class="review-toolbar"><p class="sample-note">디자인에 사용된 예시 리뷰 · '+REVIEWS.length+'개</p><label>상품 <select id="review-filter"><option value="">전체 상품</option>'+options.map(id=>'<option value="'+id+'">'+safe(byId(id).name)+'</option>').join('')+'</select></label></div><div class="reviews" id="review-grid">'+reviewCards()+'</div>';
   $('#review-filter').onchange=e=>{$('#review-grid').innerHTML=reviewCards(REVIEWS.map((r,i)=>r[0]===e.target.value||!e.target.value?i:-1).filter(i=>i>=0));};
 }
-function setupStoryboard(){
-  const photos=['diary','writing','photo','planning'],heading=['기록의 시작','오늘의 한 문장','기억하고 싶은 순간','내 속도로 채우는 하루'];
-  document.body.insertAdjacentHTML('beforeend','<dialog class="storyboard-dialog" id="storyboard" aria-labelledby="storyboard-title"><div class="dialog-heading"><h2 id="storyboard-title">오늘도 딱 한 장</h2><form method="dialog"><button class="dialog-close" aria-label="슬라이드 닫기">×</button></form></div><p class="sample-note">제품 사용 이미지 슬라이드 · 실제 영상 아님</p><img id="storyboard-image" alt=""><p id="storyboard-caption" aria-live="polite"></p><div class="storyboard-controls"><button id="storyboard-prev" class="outline-button">이전</button><button id="storyboard-play" class="primary">일시정지</button><button id="storyboard-next" class="outline-button">다음</button></div></dialog>');
-  let i=0,timer=null,playing=false;const d=$('#storyboard'),stop=()=>{clearInterval(timer);timer=null;};
-  function show(){const img=$('#storyboard-image');img.src=editorialPhotos[photos[i]];img.alt=heading[i];$('#storyboard-caption').textContent=(i+1)+' / '+photos.length+' · '+heading[i];}
-  function move(n){i=(i+n+photos.length)%photos.length;show();}
-  function play(flag){playing=flag;stop();$('#storyboard-play').textContent=flag?'일시정지':'재생';if(flag)timer=setInterval(()=>move(1),4000);}
-  $('#open-storyboard').onclick=()=>{i=0;show();d.showModal();play(!matchMedia('(prefers-reduced-motion: reduce)').matches);};$('#storyboard-prev').onclick=()=>move(-1);$('#storyboard-next').onclick=()=>move(1);$('#storyboard-play').onclick=()=>play(!playing);d.addEventListener('close',()=>play(false));
-}
-const DEMO={id:'pageone-demo',password:'PageOne-demo!',name:'페이지원 체험',email:'demo@example.invalid',phone:'010-0000-0000',address:'체험용 주소 (배송되지 않음)'};
+const DEMO={id:'pageone-example',password:'PageOne-example!',name:'페이지원',email:'demo@example.invalid',phone:'010-0000-0000',address:'예시 주소 123',recipient:'페이지원',shippingPhone:'010-0000-0000',postcode:'00000',addressDetail:'예시 상세 주소'};
 const SESSION_KEY='pageone.demo.login.v1',ORDER_KEY='pageone.demo.orders.v1';
-const demoNote='<p class="demo-note">체험용 화면입니다. 실제 개인정보나 비밀번호를 입력하지 마세요. 체험 정보를 사용해 주세요.</p>';
-const field=(label,name,placeholder,type='text')=>'<label class="form-field">'+label+'<input name="'+name+'" type="'+type+'" required maxlength="100" placeholder="'+placeholder+'" autocomplete="off"></label>';
-const demoButton='<button type="button" class="outline-button demo-fill">체험 정보 채우기</button>';
+const demoNote='';
+const PROFILE_KEY='pageone.profiles.v1';
+function currentId(){try{return sessionStorage.getItem(SESSION_KEY)||'';}catch{return '';}}
+function profiles(){try{return JSON.parse(localStorage.getItem(PROFILE_KEY)||'[]');}catch{return [];}}
+function profile(id=currentId()){return profiles().find(p=>p.id===id)||{id};}
+function displayName(){const id=currentId();return String(profile(id).name|| (id===DEMO.id?DEMO.name:id)).trim()||id;}
+function saveProfile(p){try{localStorage.setItem(PROFILE_KEY,JSON.stringify([...profiles().filter(x=>x.id!==p.id),p]));return true;}catch{return false;}}
+const shippingFields=()=>field('받는 분','recipient','받는 분 입력')+field('배송 연락처','shippingPhone','연락처 입력')+field('우편번호','postcode','우편번호 입력')+field('기본 주소','address','기본 주소 입력')+field('상세 주소','addressDetail','상세 주소 입력');
+function profileData(d){return Object.fromEntries(['id','name','email','phone','recipient','shippingPhone','postcode','address','addressDetail'].map(k=>[k,String(d[k]||'')]).concat([['marketing',!!d.marketing]]));}
+const field=(label,name,placeholder,type='text')=>'<label class="form-field">'+label+'<input name="'+name+'" type="'+type+'" maxlength="100" placeholder="'+placeholder+'" autocomplete="off"></label>';
+const demoButton='<button type="button" class="demo-fill">예시 정보로 채우기</button>';
 const status='<p class="form-status" role="status" aria-live="polite"></p>';
 const backAccount='<a class="text-link" href="account.html">로그인 화면으로 돌아가기</a>';
-const formBox=(id,fields,label)=>'<form class="demo-form" id="'+id+'">'+fields+demoButton+'<button class="primary" type="submit">'+label+'</button>'+status+'</form>';
+const formBox=(id,fields,label)=>'<form class="demo-form" novalidate id="'+id+'">'+demoButton+(id==='signup'?fields.replace(/(<label class="form-field">)([^<]+)(<input)/g,'$1<span class="field-caption">$2 <span class="required-label">(필수)</span></span>$3'):fields)+'<button class="primary" type="submit">'+label+'</button>'+status+'</form>';
 function feedback(f,msg,error=false){const el=f.querySelector('.form-status');el.textContent=msg;el.classList.toggle('error',error);}
-function loggedIn(){try{return sessionStorage.getItem(SESSION_KEY)==='demo';}catch{return false;}}
-function setLogin(){try{sessionStorage.setItem(SESSION_KEY,'demo');return true;}catch{return false;}}
+function clearError(el){el.closest('label')?.querySelector('.field-error')?.remove();el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');}
+function validateFields(f,keys){let first;for(const k of keys){const el=f.querySelector('[name="'+k+'"]');if(!el)continue;clearError(el);if(el.type==='checkbox'?el.checked:el.value.trim())continue;const msg=document.createElement('span');msg.className='field-error';msg.id=f.getAttribute('id')+'-error-'+k;msg.textContent=el.type==='checkbox'?'필수 항목에 동의해 주세요.':(el.placeholder.endsWith('주세요.')?el.placeholder:el.placeholder.replace(/ 입력$/,'')+'을(를) 입력해 주세요.');el.closest('label').append(msg);el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby',msg.id);first??=el;}if(first){first.focus();return false;}return true;}
+function bindValidation(f){for(const el of f.querySelectorAll('input')){const clear=()=>{if(el.type==='checkbox'?el.checked:el.value.trim())clearError(el);};el.addEventListener('input',clear);el.addEventListener('change',clear);}}
+function logoutConfirm(){const d=document.createElement('dialog');d.className='logout-dialog';d.setAttribute('aria-labelledby','logout-title');d.innerHTML='<div class="dialog-heading"><h2 id="logout-title">로그아웃</h2><button type="button" class="dialog-close" aria-label="닫기">×</button></div><p>로그아웃 하시겠습니까?</p><div class="logout-actions"><button class="outline-button" data-cancel>취소</button><button class="primary" data-confirm>로그아웃</button></div>';document.body.append(d);d.querySelector('.dialog-close').onclick=d.querySelector('[data-cancel]').onclick=()=>d.close();d.querySelector('[data-confirm]').onclick=()=>{sessionStorage.removeItem(SESSION_KEY);location.href='index.html';};d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}});d.addEventListener('close',()=>d.remove());d.showModal();d.querySelector('[data-cancel]').focus();}
+function joinComplete(){if(!sessionStorage.getItem('pageone.joined')){location.replace('join.html');return;}$('#main').innerHTML=commerceHeading('JOIN COMPLETE','회원가입 완료')+'<section class="join-complete"><span class="join-check" aria-hidden="true">✓</span><h2>회원가입이 완료되었습니다.</h2><p>PageOne과 함께하는 새로운 시작, 오늘도 당신의 속도로 기록해 보세요.</p><div class="order-actions"><a class="outline-button" href="index.html">첫 화면으로 돌아가기</a><a class="primary" href="account.html">로그인하기</a></div></section>';}
+function loggedIn(){try{return !!currentId();}catch{return false;}}
+function setLogin(id=DEMO.id){try{sessionStorage.setItem(SESSION_KEY,id||DEMO.id);return true;}catch{return false;}}
 function demoMatch(data,keys){return keys.every(k=>String(data[k]||'').trim()===DEMO[k==='confirm'?'password':k]);}
 function formData(f){return Object.fromEntries(new FormData(f));}
-function fillDemo(f,orderId){for(const el of f.querySelectorAll('input')){if(el.type==='checkbox'){el.checked=true;continue;}const value=el.name==='confirm'?DEMO.password:el.name==='orderId'?orderId:DEMO[el.name];if(value!==undefined)el.value=value;}}
+function fillDemo(f,orderId){for(const el of f.querySelectorAll('input')){if(el.type==='checkbox'){el.checked=el.name!=='marketing';el.dispatchEvent(new Event('change'));continue;}const value=el.name==='confirm'?DEMO.password:el.name==='orderId'?orderId:DEMO[el.name];if(value!==undefined)el.value=value;el.dispatchEvent(new Event('input'));}}
 function accountPage(which){
   const head={account:['ACCOUNT','로그인 및 회원 서비스'],join:['JOIN','회원가입'],'find-account':['FIND ACCOUNT','아이디 · 비밀번호 찾기'],'guest-order':['GUEST ORDER','비회원 주문조회']}[which];
   let body='';
   const id=field('아이디','id','아이디를 입력해 주세요.'),pw=field('비밀번호','password','비밀번호를 입력해 주세요.','password'),nm=field('이름','name','이름을 입력해 주세요.'),em=field('이메일','email','이메일 주소를 입력해 주세요.','email'),tel=field('휴대전화 번호','phone','휴대전화 번호를 입력해 주세요.','tel');
+  if(which==='account'&&loggedIn()){myPage();return;}
   if(which==='account'){
-    body='<div class="account-layout"><section><h2>회원 로그인</h2>'+(loggedIn()?'<p>체험 계정으로 로그인했습니다.</p><button id="logout" class="outline-button">로그아웃</button>':formBox('login',id+pw,'로그인')+'<a class="text-link" href="find-account.html">아이디 · 비밀번호 찾기</a>')+'</section><section class="account-side"><article><h2>아직 PageOne 회원이 아니신가요?</h2><a class="outline-button" href="join.html">회원가입</a></article><article><h2>비회원 주문</h2><p>회원가입 없이도 상품을 주문할 수 있어요.</p><a class="outline-button" href="'+(readCart().length?'checkout.html?source=guest':'shop.html')+'">비회원으로 주문하기</a></article><article><h2>비회원 주문조회</h2><p>주문번호와 연락처로 주문 내역을 확인하세요.</p><a class="outline-button" href="guest-order.html">주문조회</a></article></section></div>';
+    body='<div class="account-layout"><section><h2>회원 로그인</h2>'+(loggedIn()?'<p>로그인했습니다.</p><button id="logout" class="outline-button">로그아웃</button>':formBox('login',id+pw,'로그인')+'<a class="text-link" href="find-account.html">아이디 · 비밀번호 찾기</a>')+'</section><section class="account-side"><article><h2>아직 PageOne 회원이 아니신가요?</h2><a class="outline-button" href="join.html">회원가입</a></article><article><h2>비회원 주문</h2><p>회원가입 없이도 상품을 주문할 수 있어요.</p><a class="outline-button" href="'+(readCart().length?'checkout.html?source=guest':'shop.html')+'">비회원으로 주문하기</a></article><article><h2>비회원 주문조회</h2><p>주문번호와 연락처로 주문 내역을 확인하세요.</p><a class="outline-button" href="guest-order.html">주문조회</a></article></section></div>';
   }else if(which==='join'){
-    body='<section class="account-single"><h2>PageOne 회원가입</h2>'+formBox('signup',id+pw+field('비밀번호 확인','confirm','비밀번호를 다시 입력해 주세요.','password')+nm+em+tel+'<fieldset class="demo-agreement"><legend>필수 동의 (체험용)</legend><label><input type="checkbox" name="terms" required> 이용약관 동의 (필수)</label><label><input type="checkbox" name="privacy" required> 개인정보 수집 및 이용 동의 (필수)</label><p>실제 서비스 가입 또는 개인정보 수집이 이루어지지 않습니다.</p></fieldset>','가입하기')+backAccount+'</section>';
+    body='<section class="account-single"><h2>PageOne 회원가입</h2>'+formBox('signup',id+pw+field('비밀번호 확인','confirm','비밀번호를 다시 입력해 주세요.','password')+nm+em+tel+'<h2>배송 정보</h2>'+shippingFields()+'<fieldset class="demo-agreement"><legend>필수 동의</legend><label><input type="checkbox" name="terms" required> 이용약관 동의 (필수)</label><label><input type="checkbox" name="privacy" required> 개인정보 수집 및 이용 동의 (필수)</label><label><input type="checkbox" name="marketing"> 이메일 및 SMS 수신 동의 (선택)</label></fieldset>','가입하기')+backAccount+'</section>';
   }else if(which==='find-account'){
-    body='<div class="account-layout"><section><h2>아이디 찾기</h2><p>가입 시 등록한 정보로 아이디를 확인하세요.</p>'+formBox('find-id',nm+em,'아이디 찾기')+'</section><section><h2>비밀번호 재설정</h2><p>가입 정보를 확인하고 비밀번호를 재설정하세요.</p>'+formBox('reset',id+em,'재설정 링크 받기')+'</section></div><div class="account-back">'+backAccount+'</div>';
+    body='<div class="find-tabs" role="group" aria-label="계정 찾기"><button type="button" data-find="0" aria-pressed="true">아이디 찾기</button><button type="button" data-find="1" aria-pressed="false">비밀번호 재설정</button></div><div class="account-layout find-layout"><section><h2>아이디 찾기</h2><p>가입 시 등록한 정보로 아이디를 확인하세요.</p>'+formBox('find-id',nm+em,'아이디 찾기')+'</section><section><h2>비밀번호 재설정</h2><p>가입 정보를 확인하고 비밀번호를 재설정하세요.</p>'+formBox('reset',id+em,'재설정 링크 받기')+'</section></div><div class="account-back">'+backAccount+'</div>';
   }else{
     body='<section class="account-single"><h2>비회원 주문조회</h2><p>주문 시 입력한 정보를 입력해 주세요.</p>'+formBox('lookup',field('주문번호','orderId','주문번호를 입력해 주세요.')+field('주문자 이름','name','주문자 이름을 입력해 주세요.')+field('휴대전화 번호','phone','주문 시 입력한 번호를 입력해 주세요.','tel'),'주문조회')+'<div id="lookup-result"></div>'+backAccount+'</section>';
   }
   $('#main').innerHTML=commerceHeading(...head)+demoNote+body;
+  if(which==='account'){const joined=sessionStorage.getItem('pageone.joined');if(joined){const f=$('#login');f.querySelector('[name=id]').value=joined;feedback(f,'회원가입이 완료되었습니다.');sessionStorage.removeItem('pageone.joined');}}
+  if(which==='find-account'){const tabs=[...document.querySelectorAll('[data-find]')],panels=[...document.querySelectorAll('.find-layout>section')];const mq=typeof matchMedia==='function'?matchMedia('(max-width: 767px)'):null;let selected=0;const show=()=>{panels.forEach((p,i)=>p.hidden=!!mq?.matches&&i!==selected);tabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===selected)));};tabs.forEach((t,i)=>t.onclick=()=>{selected=i;show();});mq?.addEventListener('change',show);show();}
+  if(which==='guest-order'){const id=new URLSearchParams(location.search).get('id');if(id&&readOrders().some(o=>o.id===id))fillDemo($('#lookup'),id);}
   if($('#logout'))$('#logout').onclick=()=>{try{sessionStorage.removeItem(SESSION_KEY);}catch{}location.reload();};
   for(const f of document.querySelectorAll('.demo-form')){
-    f.querySelector('.demo-fill').onclick=()=>fillDemo(f,readOrders()[0]?.id||'');
-    f.onsubmit=e=>{e.preventDefault();const d=formData(f);
-      if(f.id==='lookup'){const o=readOrders().find(o=>o.id===String(d.orderId).trim());$('#lookup-result').innerHTML='';if(!o||!demoMatch(d,['name','phone']))return feedback(f,'일치하는 체험 주문이 없습니다.',true);feedback(f,'주문을 확인했습니다.');$('#lookup-result').innerHTML=orderMarkup(o);return;}
-      const keys={login:['id','password'],signup:['id','password','confirm','name','email','phone'],'find-id':['name','email'],reset:['id','email']}[f.id];
-      if(!demoMatch(d,keys))return feedback(f,'체험 정보가 일치하지 않습니다. 체험 정보 채우기를 눌러 주세요.',true);
-      if(f.id==='login'||f.id==='signup'){if(!setLogin())return feedback(f,'브라우저 저장소를 사용할 수 없습니다.',true);location.href='account.html';}
-      if(f.id==='find-id')feedback(f,'체험 아이디: '+DEMO.id);
-      if(f.id==='reset')feedback(f,'체험 비밀번호: '+DEMO.password+' (실제 이메일은 발송하지 않습니다.)');
+    bindValidation(f);f.querySelector('.demo-fill').onclick=()=>fillDemo(f,readOrders()[0]?.id||'');
+    f.onsubmit=e=>{e.preventDefault();const d=formData(f), formId=f.getAttribute('id');
+      if(!validateFields(f,({login:['id','password'],signup:['id','password','confirm','name','email','phone','recipient','shippingPhone','postcode','address','addressDetail','terms','privacy'],'find-id':['name','email'],reset:['id','email'],lookup:['orderId','name','phone']})[formId]||[]))return;
+      if(formId==='lookup'){const o=readOrders().find(o=>o.id===String(d.orderId).trim())||readOrders()[0];$('#lookup-result').innerHTML='';if(!o)return feedback(f,'아직 주문 내역이 없습니다.');feedback(f,'주문을 확인했습니다.');$('#lookup-result').innerHTML=orderMarkup(o);return;}
+      const keys={login:['id','password'],signup:['id','password','confirm','name','email','phone'],'find-id':['name','email'],reset:['id','email']}[formId];
+      
+      if(formId==='signup'){if(!d.terms||!d.privacy)return feedback(f,'필수 동의 항목을 확인해 주세요.',true);d.id=String(d.id||DEMO.id).trim()||DEMO.id;if(!saveProfile(profileData(d)))return feedback(f,'저장할 수 없습니다.',true);sessionStorage.removeItem(SESSION_KEY);sessionStorage.setItem('pageone.joined',d.id);location.href='join-complete.html';return;}
+      if(formId==='login'){if(!setLogin(String(d.id||DEMO.id).trim()))return feedback(f,'브라우저 저장소를 사용할 수 없습니다.',true);location.href='account.html';return;}
+      if(formId==='find-id')feedback(f,'아이디: '+DEMO.id);
+      if(formId==='reset')feedback(f,'새 비밀번호: '+DEMO.password+' (실제 이메일은 발송하지 않습니다.)');
     };
   }
 }
-function readOrders(){try{const rows=JSON.parse(localStorage.getItem(ORDER_KEY)||'[]');return Array.isArray(rows)?rows.filter(r=>r&&/^PO-DEMO-[A-Z0-9-]+$/.test(r.id)&&Number.isFinite(r.time)&&Array.isArray(r.items)&&r.items.length&&r.items.every(validItem)).map(r=>({id:r.id,time:r.time,items:normalizeCart(r.items)})):[];}catch{return [];}}
-function createOrder(items,direct){
+function myPage(){
+ const p=profile(), orders=readOrders().filter(o=>o.owner===currentId());
+ const info=field('이름','name','이름 입력')+field('이메일','email','이메일 입력')+field('연락처','phone','연락처 입력');
+ $('#main').innerHTML=commerceHeading('MY PAGE','나의 기록과 주문을 한곳에서 확인하세요.')+'<div class="my-page"><div class="my-welcome"><h2>'+safe(displayName())+'님, 반갑습니다.</h2><button class="demo-fill" id="logout">로그아웃</button><p>오늘도 당신의 속도로 기록해 보세요.</p></div><div class="my-stats"><div><strong>'+orders.length+'</strong>전체 주문</div><div><strong>'+orders.filter(o=>orderStage(o)==='결제 완료').length+'</strong>결제 완료</div><div><strong>'+orders.filter(o=>orderStage(o)==='배송 완료').length+'</strong>배송 완료</div></div><section id="orders"><h2>주문 내역</h2>'+(orders.length?orders.map(o=>'<details><summary>'+safe(o.id)+' · '+fmt(totals(o.items).amount)+(orderStage(o)==='취소 완료'?' · 취소 완료':'')+'</summary>'+managedOrderMarkup(o)+'</details>').join(''):'<p>아직 주문 내역이 없습니다.</p>')+'</section><section><h2>내 정보 및 배송지 관리</h2><form id="profile-edit" class="demo-form" novalidate>'+info+'<h2>배송지 관리</h2>'+shippingFields()+'<label><input type="checkbox" name="marketing"> 이메일 및 SMS 수신 동의 (선택)</label><button class="primary">저장하기</button>'+status+'</form></section></div>';
+ const f=$('#profile-edit');for(const el of f.querySelectorAll('input')){if(el.type==='checkbox')el.checked=!!p[el.name];else el.value=p[el.name]||'';}
+ f.onsubmit=e=>{e.preventDefault();const ok=saveProfile(profileData({...formData(f),id:currentId()}));feedback(f,ok?'저장되었습니다.':'저장하지 못했습니다.');if(ok){$('.my-welcome h2').textContent=displayName()+'님, 반갑습니다.';$('.utility.account .utility-label').textContent=displayName()+'님';}};
+ $('#logout').onclick=logoutConfirm;
+ bindOrderManagement();
+}
+
+const ORDER_STAGES=['결제 완료','상품 준비 중','배송 중','배송 완료'];
+function orderStage(o,now=Date.now()) {return ['취소 완료','반품 신청'].includes(o.state)?o.state:ORDER_STAGES[Math.min(3,Math.max(0,Math.floor((now-o.time)/60000)))];}
+function orderAllowed(o,action){const stage=orderStage(o);return action==='cancel'?ORDER_STAGES.slice(0,2).includes(stage):action==='return'?ORDER_STAGES.includes(stage):stage!=='취소 완료';}
+function changeOrder(id,action,reason='',detail=''){const rows=readOrders(),o=rows.find(r=>r.id===id&&r.owner===currentId()&&currentId());if(!o||!['cancel','return'].includes(action)||!orderAllowed(o,action)||(action==='return'&&orderStage(o)!=='배송 완료')||!reason||(reason==='기타'&&!detail.trim()))return false;o.state=action==='cancel'?'취소 완료':'반품 신청';if(action==='return'){o.returnReason=reason;o.returnDetail=detail;}else{o.cancelReason=reason;o.cancelDetail=detail;}try{localStorage.setItem(ORDER_KEY,JSON.stringify(rows));return true;}catch{return false;}}
+function managedOrderMarkup(o){const canceled=orderStage(o)==='취소 완료';return orderMarkup(o).replace('<h2>주문번호</h2>','<div class="managed-heading"><h2>주문번호</h2><span>'+safe(orderStage(o))+'</span>'+(canceled?'<button class="remove-canceled" data-delete-order="'+safe(o.id)+'" aria-label="취소된 주문 삭제">×</button>':'')+'</div>').replace('</p></div><p>주문일:', '</p><button type="button" class="copy-order-inline" data-order-copy="'+safe(o.id)+'">복사</button></div><p>주문일:').replace(/<\/div>$/, '<div class="manage-actions">'+[['cancel','주문 취소'],['return','반품 신청'],['track','배송 조회']].map(([a,label])=>'<button type="button" class="outline-button" data-order-action="'+a+'" data-order-id="'+safe(o.id)+'" '+(orderAllowed(o,a)?'':'disabled')+'>'+label+'</button>').join('')+'</div></div>');}
+function bindOrderManagement(){const root=$('#orders');root.onclick=async e=>{const del=e.target.closest('[data-delete-order]');if(del){deleteCanceledDialog(del.dataset.deleteOrder);return;}const copy=e.target.closest('[data-order-copy]');if(copy){try{await navigator.clipboard.writeText(copy.dataset.orderCopy);copy.textContent='복사 완료';setTimeout(()=>copy.textContent='복사',1800);}catch{copy.textContent='복사 실패';}return;}const b=e.target.closest('[data-order-action]');if(!b||b.disabled)return;const o=readOrders().find(r=>r.id===b.dataset.orderId&&r.owner===currentId());if(o&&orderAllowed(o,b.dataset.orderAction))orderDialog(o,b.dataset.orderAction);};}
+function deleteCanceled(id){const rows=readOrders();if(!currentId()||!rows.some(o=>o.id===id&&o.owner===currentId()&&orderStage(o)==='취소 완료'))return false;try{localStorage.setItem(ORDER_KEY,JSON.stringify(rows.filter(o=>o.id!==id||o.owner!==currentId())));return true;}catch{return false;}}
+function deleteCanceledDialog(id){const d=document.createElement('dialog');d.className='logout-dialog';d.setAttribute('aria-label','주문 내역 삭제');d.innerHTML='<div class="dialog-heading"><h2>주문 내역 삭제</h2><button class="dialog-close" aria-label="닫기">×</button></div><p>취소된 주문 내역을 삭제하시겠습니까?</p><p>삭제한 주문 내역은 복구할 수 없습니다.</p><div class="logout-actions"><button class="outline-button" data-close>닫기</button><button class="primary" data-delete>삭제하기</button></div>';document.body.append(d);d.querySelector('.dialog-close').onclick=d.querySelector('[data-close]').onclick=()=>d.close();d.querySelector('[data-delete]').onclick=()=>{if(deleteCanceled(id)){d.close();myPage();}else d.querySelector('p').textContent='삭제할 수 없습니다.';};d.addEventListener('close',()=>d.remove());d.showModal();}
+function orderDialog(o,action){const d=document.createElement('dialog');d.className='logout-dialog order-dialog';const title={cancel:'주문 취소',return:'반품 신청',track:'배송 조회'}[action];d.setAttribute('aria-label',title);const stage=orderStage(o);const body=action!=='track'?'<p>'+title+' 사유를 선택해 주세요.</p><fieldset class="return-reasons">'+(action==='cancel'?['단순 변심','상품 및 옵션 변경','배송 정보 변경','결제 수단 변경','기타']:['단순 변심','상품 불량 및 파손','주문 상품과 다름','기타']).map(r=>'<label><input type="radio" name="reason" value="'+r+'"> '+r+'</label>').join('')+'</fieldset><textarea placeholder="상세 사유를 입력해 주세요. (선택)" aria-label="상세 사유"></textarea>':'<ol class="shipping-steps">'+ORDER_STAGES.map((r,i)=>'<li class="'+(i<= (stage==='반품 신청'?3:ORDER_STAGES.indexOf(stage))?'done':'')+'">'+r+'</li>').join('')+'</ol><p>현재 상태: '+safe(stage)+'</p><small>'+safe(({'결제 완료':'주문이 정상적으로 접수되었습니다.','상품 준비 중':'주문하신 상품을 준비하고 있습니다.','배송 중':'주문하신 상품이 배송 중입니다.','배송 완료':'상품 배송이 완료되었습니다.','반품 신청':'반품 신청이 접수되었습니다.'})[stage]||'')+'</small>';d.innerHTML='<div class="dialog-heading"><h2>'+title+'</h2><button type="button" class="dialog-close" aria-label="닫기">×</button></div>'+body+'<p class="order-dialog-error" role="status"></p><div class="logout-actions"><button class="outline-button" data-close>닫기</button>'+(action==='track'?'':'<button class="primary" data-apply>'+(action==='return'?'확인':title)+'</button>')+'</div>';document.body.append(d);d.querySelector('.dialog-close').onclick=d.querySelector('[data-close]').onclick=()=>d.close();const apply=d.querySelector('[data-apply]');if(apply)d.querySelectorAll('[name=reason]').forEach(r=>r.onchange=()=>{d.querySelector('textarea').placeholder=r.value==='기타'?'상세 사유를 입력해 주세요. (필수)':'상세 사유를 입력해 주세요. (선택)';});if(apply)apply.onclick=()=>{const reason=d.querySelector('[name=reason]:checked')?.value||'';if(!reason){d.querySelector('.order-dialog-error').textContent=title+' 사유를 선택해 주세요.';return;}if(reason==='기타'&&!d.querySelector('textarea').value.trim()){d.querySelector('.order-dialog-error').textContent='상세 사유를 입력해 주세요.';return;}if(action==='return'&&orderStage(o)!=='배송 완료'){d.querySelector('.order-dialog-error').textContent='아직 배송이 완료되지 않은 상품입니다. 반품은 배송 완료 후 신청할 수 있습니다.';return;}if(!changeOrder(o.id,action,reason,d.querySelector('textarea')?.value||'')){d.querySelector('.order-dialog-error').textContent='처리할 수 없습니다. 주문 상태를 확인해 주세요.';return;}d.close();const details=[...document.querySelectorAll('#orders details')];const index=details.findIndex(x=>x.querySelector('[data-order-id]')?.dataset.orderId===o.id);myPage();document.querySelectorAll('#orders details')[index]?.setAttribute('open','');};d.addEventListener('close',()=>d.remove());d.showModal();}
+
+function readOrders(){try{const rows=JSON.parse(localStorage.getItem(ORDER_KEY)||'[]');return Array.isArray(rows)?rows.filter(r=>r&&/^PO-(?:DEMO-)?[A-Z0-9-]+$/.test(r.id)&&Number.isFinite(r.time)&&Array.isArray(r.items)&&r.items.length&&r.items.every(validItem)).map(r=>({id:r.id,time:r.time,items:normalizeCart(r.items),owner:r.owner||'',state:r.state||'',returnReason:r.returnReason||'',returnDetail:r.returnDetail||'',cancelReason:r.cancelReason||'',cancelDetail:r.cancelDetail||'',method:r.method||''})):[];}catch{return [];}}
+const PAYMENT_METHODS=['신용·체크카드','계좌이체','무통장 입금','카카오페이','네이버페이','토스페이'];
+function createOrder(items,direct,method=PAYMENT_METHODS[0]){
+  if(!PAYMENT_METHODS.includes(method))return {ok:false,message:'결제 수단을 선택해 주세요.'};
   const valid=normalizeCart(items);if(!valid.length)return {ok:false,message:'주문 상품을 확인해 주세요.'};
-  const old=readOrders(),id='PO-DEMO-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,7).toUpperCase(),order={id,time:Date.now(),items:valid};
-  try{localStorage.setItem(ORDER_KEY,JSON.stringify([order,...old]));}catch{return {ok:false,message:'체험 주문을 저장하지 못했습니다.'};}
+  const old=readOrders(),id='PO-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,7).toUpperCase(),order={id,time:Date.now(),items:valid,owner:currentId(),method};
+  try{localStorage.setItem(ORDER_KEY,JSON.stringify([order,...old]));}catch{return {ok:false,message:'주문을 저장하지 못했습니다.'};}
   if(!direct){const remaining=readCart().map(r=>({...r,quantity:r.quantity-(valid.find(v=>itemKey(v)===itemKey(r))?.quantity||0)})).filter(r=>r.quantity>0);if(!writeCart(remaining)){try{localStorage.setItem(ORDER_KEY,JSON.stringify(old));}catch{}return {ok:false,message:'장바구니를 갱신하지 못했습니다. 다시 확인해 주세요.'};}}
   return {ok:true,order};
 }
 function checkoutForm(){
-  return '<section class="checkout-form-section"><h2>배송 정보</h2>'+demoNote+'<form id="checkout-form" class="demo-form">'+field('받는 분','name','이름을 입력해 주세요.')+field('연락처','phone','연락처를 입력해 주세요.','tel')+field('배송지','address','배송 주소를 입력해 주세요.')+'<fieldset class="demo-agreement"><legend>결제 수단</legend><label><input type="radio" name="method" value="demo" required checked> 체험 결제 (실제 결제 없음)</label></fieldset>'+demoButton+status+'</form></section>';
+  return '<section class="checkout-form-section"><h2>배송 정보</h2>'+demoNote+'<form id="checkout-form" class="demo-form" novalidate>'+(loggedIn()?'<button type="button" class="demo-fill" id="fill-own">내 정보 채우기</button>':'')+demoButton+field('받는 분','name','이름을 입력해 주세요.')+field('연락처','phone','연락처를 입력해 주세요.','tel')+field('배송지','address','배송 주소를 입력해 주세요.')+'<fieldset class="demo-agreement payment-methods"><legend>결제 수단</legend>'+PAYMENT_METHODS.map((m,i)=>'<label><input type="radio" name="method" value="'+m+'" '+(i===0?'checked':'')+'><span>'+m+'</span></label>').join('')+'</fieldset>'+status+'</form></section>';
 }
 function bindCheckout(items,direct){
-  const form=$('#checkout-form');if(!form)return;
-  form.querySelector('.demo-fill')?.addEventListener('click',()=>fillDemo(form));
-  form.onsubmit=e=>{e.preventDefault();if(!demoMatch(formData(form),['name','phone','address']))return feedback(form,'체험 정보 채우기를 눌러 주세요. 실제 개인정보는 사용하지 않습니다.',true);
+  const form=$('#checkout-form');if(!form)return;bindValidation(form);
+  form.querySelector('.demo-fill:not(#fill-own)')?.addEventListener('click',()=>fillDemo(form));
+  form.querySelector('#fill-own')?.addEventListener('click',()=>{const p=profile();if(!p.address&&!p.recipient&&!p.name&&!p.shippingPhone&&!p.phone){feedback(form,'MY PAGE에서 배송지를 등록해 주세요.');return;}for(const [k,v] of Object.entries({name:p.recipient||p.name,phone:p.shippingPhone||p.phone,address:[p.postcode,p.address,p.addressDetail].filter(Boolean).join(' ')})){form.elements[k].value=v||'';form.elements[k].dispatchEvent(new Event('input'));}feedback(form,'내 정보를 채웠습니다.');});
+  form.onsubmit=e=>{e.preventDefault();if(!validateFields(form,['name','phone','address']))return;
     if(!direct&&JSON.stringify(readCart())!==JSON.stringify(items)){renderCheckout();const updated=$('#checkout-form');if(updated)feedback(updated,'장바구니가 변경되었습니다. 다시 확인해 주세요.',true);return;}
-    const btn=$('#pay-demo');btn.disabled=true;const result=createOrder(items,direct);
+    const btn=$('#pay-demo');btn.disabled=true;const result=createOrder(items,direct,form.querySelector('[name="method"]:checked')?.value);
     if(!result.ok){btn.disabled=false;return feedback(form,result.message,true);}location.href='order-complete.html?id='+encodeURIComponent(result.order.id);
   };
 }
-function orderMarkup(o){
-  const t=totals(o.items);return '<div class="order-record"><p class="demo-note">체험 주문 · 실제 결제 및 배송 없음</p><h2>주문번호</h2><p class="order-id">'+safe(o.id)+'</p><p>주문일: '+new Date(o.time).toLocaleString('ko-KR')+'</p><div class="order-record-lines">'+checkoutRowsMarkup(o.items,true)+'</div><p class="order-record-total">총 결제 금액 <strong>'+fmt(t.amount)+'</strong></p></div>';
+function orderMarkup(o,withCopy=false){
+  const t=totals(o.items), canceled=orderStage(o)==='취소 완료';return '<div class="order-record"><h2>주문번호</h2><div class="order-id-row"><p class="order-id">'+safe(o.id)+'</p>'+(withCopy?'<button type="button" class="copy-order-inline" id="copy-order">복사</button><span class="copy-status" id="copy-status" role="status"></span>':'')+'</div><p>주문일: '+new Date(o.time).toLocaleString('ko-KR')+'</p>'+(o.method?'<p>결제 수단: '+safe(o.method)+'</p>':'')+'<div class="order-record-lines'+(canceled?' canceled-lines':'')+'">'+checkoutRowsMarkup(o.items,true)+(canceled?'<p class="canceled-label">취소된 상품</p>':'')+'</div><p class="order-record-total">'+(canceled?'취소 금액':'총 결제 금액')+' <strong>'+fmt(t.amount)+'</strong></p></div>';
 }
 function orderComplete(){
   const id=new URLSearchParams(location.search).get('id'),o=readOrders().find(r=>r.id===id);
-  $('#main').innerHTML=commerceHeading('ORDER COMPLETE','주문 완료')+(o?'<div class="order-complete"><h2>체험 주문이 완료되었습니다.</h2>'+orderMarkup(o)+'<div class="order-actions">'+cta('비회원 주문조회','guest-order.html')+'<a class="outline-button" href="shop.html">계속 쇼핑하기</a></div></div>':'<div class="commerce-empty"><h2>체험 주문을 찾을 수 없습니다.</h2>'+cta('상품 목록으로 돌아가기','shop.html')+'</div>');
+  $('#main').innerHTML=commerceHeading('ORDER COMPLETE','주문 완료')+(o?'<div class="order-complete"><h2>주문이 완료되었습니다.</h2>'+orderMarkup(o,true)+'<div class="order-actions">'+(loggedIn()?cta('주문 내역 보기','account.html#orders'):cta('비회원 주문조회','guest-order.html?id='+encodeURIComponent(o.id)))+'<a class="outline-button" href="shop.html">계속 쇼핑하기</a></div></div>':'<div class="commerce-empty"><h2>주문을 찾을 수 없습니다.</h2>'+cta('상품 목록으로 돌아가기','shop.html')+'</div>');
+  if(o){const button=$('#copy-order'),status=$('#copy-status');let timer;button.onclick=async()=>{try{await navigator.clipboard.writeText(o.id);button.textContent='복사 완료';status.textContent='주문번호를 복사했습니다.';clearTimeout(timer);timer=setTimeout(()=>{button.textContent='복사';status.textContent='';},1800);}catch{status.textContent='복사할 수 없습니다. 주문번호를 직접 선택해 복사해 주세요.';}};}
 }
 
+function resetPreviewOnce(){
+  const key='pageone.preview.reset.v10';
+  try{if(localStorage.getItem(key))return;localStorage.removeItem(CART_KEY);localStorage.removeItem(ORDER_KEY);localStorage.setItem(key,'1');}catch{}
+}
+resetPreviewOnce();
 header();footer();updateCartHeader();
-if(page==='home')home();else if(page==='shop')shop();else if(page==='product')product();else if(page==='cart')cart();else if(page==='checkout')renderCheckout();else if(['story','collection','archive','journal'].includes(page))editorial(page);else if(page==='search')searchResults();else if(page==='reviews')reviewsPage();else if(page==='order-complete')orderComplete();else if(['account','join','find-account','guest-order'].includes(page))accountPage(page);
+if(page==='home')home();else if(page==='shop')shop();else if(page==='product')product();else if(page==='cart')cart();else if(page==='checkout')renderCheckout();else if(['story','collection','archive','journal'].includes(page))editorial(page);else if(page==='search')searchResults();else if(page==='reviews')reviewsPage();else if(page==='order-complete')orderComplete();else if(page==='join-complete')joinComplete();else if(['account','join','find-account','guest-order'].includes(page))accountPage(page);
 window.addEventListener('storage',e=>{if(e.key===CART_KEY||e.key===null)refreshStoredState();});
 window.addEventListener('pageshow',e=>{if(e.persisted&&page==='checkout')renderCheckout();else refreshStoredState();});
